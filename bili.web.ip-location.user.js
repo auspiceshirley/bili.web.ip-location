@@ -4,7 +4,7 @@
 // @name:ja      Bilibili IP Location
 // @name:en      Bilibili IP Location
 // @namespace    bili.web.ip-location
-// @version      1.1.0
+// @version      1.1.1
 // @author       Shirley Auspice
 // @license      MIT
 // @description  一个用于显示网页版哔哩哔哩评论区用户 IP 归属地的浏览器脚本。

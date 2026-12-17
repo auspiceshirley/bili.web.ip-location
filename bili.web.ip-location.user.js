@@ -4,7 +4,7 @@
 // @name:ja      Bilibili IP Location
 // @name:en      Bilibili IP Location
 // @namespace    bili.web.ip-location
-// @version      1.0.0
+// @version      1.1.0
 // @author       Shirley Auspice
 // @license      MIT
 // @description  一个用于显示网页版哔哩哔哩评论区用户 IP 归属地的浏览器脚本。
@@ -52,25 +52,51 @@
     return typeof text === "string" ? text.trim() : "";
   }
 
+  function escapeHtml(s) {
+    return s.replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    );
+  }
+
+  let routeGeneration = 0;
+
   function paintComment(host) {
     const root = host.shadowRoot;
     if (!root) return;
+
+    const text = locationOf(host.data);
+    let node = host._ipLocationNode;
+
+    if (!text) {
+      if (node) {
+        if (node.isConnected) node.remove();
+        host._ipLocationNode = null;
+      }
+      return;
+    }
+
+    if (node && node.isConnected) {
+      if (node.textContent !== text) node.textContent = text;
+      return;
+    }
+
     const pubdate = root.querySelector("#pubdate");
     if (!pubdate) return;
-    let node = root.querySelector("#location");
-    const text = locationOf(host.data);
-    if (!text) {
-      if (node) node.remove();
-      return;
-    }
-    if (node) {
-      node.textContent = text;
-      return;
-    }
+
     node = document.createElement("div");
     node.id = "location";
+    node.setAttribute("data-bili-ip-location", "");
     node.textContent = text;
     pubdate.insertAdjacentElement("afterend", node);
+    host._ipLocationNode = node;
   }
 
   function patchActionButtons(Ctor) {
@@ -83,15 +109,14 @@
       return Ctor;
     const update = Ctor.prototype.update;
     if (typeof update !== "function") return Ctor;
-    Ctor.prototype.update = new Proxy(update, {
-      apply(target, thisArg, args) {
-        const result = Reflect.apply(target, thisArg, args);
-        try {
-          paintComment(thisArg);
-        } catch (_) {}
-        return result;
-      },
-    });
+
+    Ctor.prototype.update = function (...args) {
+      const result = update.apply(this, args);
+      try {
+        paintComment(this);
+      } catch (_) {}
+      return result;
+    };
     Ctor.prototype.__ipPatched = true;
     return Ctor;
   }
@@ -126,146 +151,359 @@
     ["_createListCon", "_createSubReplyItem"].forEach((method) => {
       const original = Ctor.prototype[method];
       if (typeof original !== "function") return;
-      Ctor.prototype[method] = new Proxy(original, {
-        apply(target, thisArg, args) {
-          const result = Reflect.apply(target, thisArg, args);
-          const text = locationOf(args[0]);
-          if (
-            !text ||
-            typeof result !== "string" ||
-            result.includes('id="location"')
-          )
-            return result;
-          if (variation) {
-            return result.replace(
-              /<span class="time">(.*?)<\/span>/,
-              `<span class="time">$1&nbsp;&nbsp;${text}</span>`,
-            );
-          }
+
+      Ctor.prototype[method] = function (...args) {
+        const result = original.apply(this, args);
+        const text = locationOf(args[0]);
+        if (
+          !text ||
+          typeof result !== "string" ||
+          result.includes('id="location"')
+        )
+          return result;
+        const safe = escapeHtml(text);
+        if (variation) {
           return result.replace(
-            /<span class="reply-time">(.*?)<\/span>/,
-            `<span class="reply-time">$1</span><span class="reply-location" id="location">${text}</span>`,
+            /<span class="time">(.*?)<\/span>/,
+            `<span class="time">$1&nbsp;&nbsp;${safe}</span>`,
           );
-        },
-      });
+        }
+        return result.replace(
+          /<span class="reply-time">(.*?)<\/span>/,
+          `<span class="reply-time">$1</span><span class="reply-location" id="location">${safe}</span>`,
+        );
+      };
     });
     Ctor.prototype.__ipPatched = true;
   }
 
+  let legacyHookInstalled = false;
+
   function hookLegacy(variation) {
-    if (page.bbComment) {
-      patchLegacy(page.bbComment, variation);
+    const existingCtor = page.bbComment;
+    if (existingCtor) patchLegacy(existingCtor, variation);
+    if (legacyHookInstalled) return;
+
+    const desc = Object.getOwnPropertyDescriptor(page, "bbComment");
+    if (desc && !desc.configurable) return;
+    if (
+      desc &&
+      Object.prototype.hasOwnProperty.call(desc, "value") &&
+      !desc.writable
+    ) {
       return;
     }
-    let current;
-    Object.defineProperty(page, "bbComment", {
-      configurable: true,
-      get() {
-        return current;
-      },
-      set(value) {
-        current = value;
-        patchLegacy(value, variation);
-      },
+
+    const originalGetter = desc && desc.get;
+    const originalSetter = desc && desc.set;
+    if (desc && (originalGetter || originalSetter) && !originalSetter) return;
+
+    let current = desc
+      ? originalGetter
+        ? originalGetter.call(page)
+        : desc.value
+      : existingCtor;
+
+    try {
+      Object.defineProperty(page, "bbComment", {
+        configurable: true,
+        enumerable: desc ? !!desc.enumerable : true,
+        get() {
+          if (originalGetter) return originalGetter.call(this);
+          if (desc && !Object.prototype.hasOwnProperty.call(desc, "value")) {
+            return undefined;
+          }
+          return current;
+        },
+        set(value) {
+          if (originalSetter) {
+            originalSetter.call(this, value);
+            current = originalGetter ? originalGetter.call(this) : value;
+          } else {
+            current = value;
+          }
+          patchLegacy(value, variation);
+        },
+      });
+      legacyHookInstalled = true;
+    } catch (_) {}
+  }
+
+  const activeWaits = new Set();
+
+  function waitForOnce(selector, timeout) {
+    return new Promise((resolve) => {
+      let observer = null;
+      let timer = null;
+      let settled = false;
+      let cancelWait = null;
+
+      const finish = (node) => {
+        if (settled) return;
+        settled = true;
+        if (observer) {
+          observer.disconnect();
+          observer = null;
+        }
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        if (cancelWait) activeWaits.delete(cancelWait);
+        resolve(node);
+      };
+
+      cancelWait = () => finish(null);
+      activeWaits.add(cancelWait);
+
+      const root = document.documentElement || document;
+      try {
+        observer = new MutationObserver(() => {
+          const node = document.querySelector(selector);
+          if (node) finish(node);
+        });
+        observer.observe(root, { childList: true, subtree: true });
+
+        const existing = document.querySelector(selector);
+        if (existing) {
+          finish(existing);
+          return;
+        }
+      } catch (_) {
+        finish(null);
+        return;
+      }
+
+      timer = setTimeout(() => finish(null), timeout);
     });
   }
 
-  function waitFor(selector) {
+  async function waitFor(
+    selector,
+    timeout = 5000,
+    retries = 1,
+    generation = routeGeneration,
+  ) {
+    if (generation !== routeGeneration) return null;
     const found = document.querySelector(selector);
-    if (found) return Promise.resolve(found);
-    return new Promise((resolve) => {
-      const observer = new MutationObserver(() => {
-        const node = document.querySelector(selector);
-        if (!node) return;
-        observer.disconnect();
-        resolve(node);
-      });
-      observer.observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-      });
-    });
+    if (found) return found;
+    const node = await waitForOnce(selector, timeout);
+    if (generation !== routeGeneration) return null;
+    if (node) return node;
+    return waitFor(selector, timeout, retries - 1, generation);
+  }
+
+  const CACHE_LIMIT = 200;
+  const locationCache = new Map();
+  const pendingRequests = new Map();
+
+  function cacheSet(cv, loc) {
+    if (locationCache.has(cv)) locationCache.delete(cv);
+    while (locationCache.size >= CACHE_LIMIT) {
+      const firstKey = locationCache.keys().next().value;
+      if (firstKey === undefined) break;
+      locationCache.delete(firstKey);
+    }
+    locationCache.set(cv, loc);
   }
 
   async function articleLocation(cv) {
-    try {
-      const payload = await (
-        await page.fetch(
-          `https://api.bilibili.com/x/article/viewinfo?id=${cv}`,
-          {
-            credentials: "include",
-          },
-        )
-      ).json();
-      return payload && payload.data && payload.data.location;
-    } catch (_) {
-      return "";
+    if (locationCache.has(cv)) return locationCache.get(cv);
+    if (pendingRequests.has(cv)) return pendingRequests.get(cv);
+
+    const promise = (async () => {
+      try {
+        const payload = await (
+          await page.fetch(
+            `https://api.bilibili.com/x/article/viewinfo?id=${cv}`,
+            {
+              credentials: "include",
+            },
+          )
+        ).json();
+        const rawLocation = payload && payload.data && payload.data.location;
+        const loc = typeof rawLocation === "string" ? rawLocation.trim() : "";
+        if (loc) cacheSet(cv, loc);
+        return loc;
+      } catch (_) {
+        return "";
+      } finally {
+        pendingRequests.delete(cv);
+      }
+    })();
+
+    pendingRequests.set(cv, promise);
+    return promise;
+  }
+
+  function removeLocation(root) {
+    if (!root) return;
+    root.querySelectorAll("#location").forEach((node) => node.remove());
+  }
+
+  function upsertLocation(container, articleId, text, anchor, position) {
+    if (!container) return;
+
+    const existing = container.querySelector("#location");
+    if (!text) {
+      if (existing) existing.remove();
+      return;
+    }
+
+    const nextText = `${text} · `;
+
+    if (existing) {
+      if (existing.dataset.articleId === String(articleId)) {
+        if (existing.textContent !== nextText) existing.textContent = nextText;
+        return;
+      }
+      existing.remove();
+    }
+
+    const node = document.createElement("span");
+    node.id = "location";
+    node.setAttribute("data-bili-ip-location", "");
+    node.dataset.articleId = String(articleId);
+    node.textContent = nextText;
+
+    if (position === "afterbegin") {
+      container.insertAdjacentElement("afterbegin", node);
+    } else if (anchor && anchor.parentElement === container) {
+      anchor.insertAdjacentElement("afterend", node);
+    } else {
+      container.insertAdjacentElement("afterbegin", node);
     }
   }
 
   async function paintOpus(state) {
-    const basic = state && state.detail && state.detail.basic;
-    if (!basic || !basic.rid_str || basic.article_type !== 0) return;
-    const text = await articleLocation(basic.rid_str);
-    if (!text) return;
+    const gen = routeGeneration;
     const authorPub = await waitFor(".opus-module-author__pub");
-    if (!authorPub || authorPub.querySelector("#location")) return;
-    const node = document.createElement("span");
-    node.id = "location";
-    node.innerHTML = `${text} &middot;&nbsp;`;
-    authorPub.insertAdjacentElement("afterbegin", node);
+    if (gen !== routeGeneration || !authorPub) return;
+
+    const basic = state && state.detail && state.detail.basic;
+    if (!basic || !basic.rid_str || basic.article_type !== 0) {
+      removeLocation(authorPub);
+      return;
+    }
+
+    const rid = String(basic.rid_str);
+    const text = await articleLocation(rid);
+    if (gen !== routeGeneration) return;
+
+    upsertLocation(authorPub, rid, text, null, "afterbegin");
   }
 
-  async function paintArticle(href) {
-    const match = pageKey(href).match(/\/cv(\d+)/);
-    const cv = match && match[1];
-    if (!cv) {
-      if (page.__INITIAL_STATE__) {
-        paintOpus(page.__INITIAL_STATE__);
-        return;
-      }
-      let state;
+  let stateHookInstalled = false;
+
+  function ensureStateHook() {
+    const desc = Object.getOwnPropertyDescriptor(page, "__INITIAL_STATE__");
+
+    if (stateHookInstalled) {
+      const currentState = page.__INITIAL_STATE__;
+      if (currentState) paintOpus(currentState);
+      return;
+    }
+
+    if (desc && !desc.configurable) {
+      const currentState = page.__INITIAL_STATE__;
+      if (currentState) paintOpus(currentState);
+      return;
+    }
+    if (
+      desc &&
+      Object.prototype.hasOwnProperty.call(desc, "value") &&
+      !desc.writable
+    ) {
+      const currentState = page.__INITIAL_STATE__;
+      if (currentState) paintOpus(currentState);
+      return;
+    }
+
+    const originalGetter = desc && desc.get;
+    const originalSetter = desc && desc.set;
+    if (desc && (originalGetter || originalSetter) && !originalSetter) {
+      const currentState = page.__INITIAL_STATE__;
+      if (currentState) paintOpus(currentState);
+      return;
+    }
+
+    let state = desc
+      ? originalGetter
+        ? originalGetter.call(page)
+        : desc.value
+      : page.__INITIAL_STATE__;
+
+    try {
       Object.defineProperty(page, "__INITIAL_STATE__", {
         configurable: true,
+        enumerable: desc ? !!desc.enumerable : true,
         get() {
+          if (originalGetter) return originalGetter.call(this);
+          if (desc && !Object.prototype.hasOwnProperty.call(desc, "value")) {
+            return undefined;
+          }
           return state;
         },
         set(value) {
-          state = value;
-          paintOpus(state);
+          if (originalSetter) {
+            originalSetter.call(this, value);
+            state = originalGetter ? originalGetter.call(this) : value;
+          } else {
+            state = value;
+          }
+          paintOpus(originalGetter ? originalGetter.call(this) : state);
         },
       });
+      stateHookInstalled = true;
+    } catch (_) {
       return;
     }
+
+    if (state) paintOpus(state);
+  }
+
+  async function paintArticle(href) {
+    const gen = routeGeneration;
+    const match = pageKey(href).match(/\/cv(\d+)/);
+    const cv = match && match[1];
+    if (!cv) {
+      ensureStateHook();
+      return;
+    }
+
+    const detail = await waitFor(".article-detail");
+    if (gen !== routeGeneration || !detail) return;
+
+    const publish = detail.querySelector(".publish-text");
+    const container = publish ? publish.parentElement : detail;
+    if (!container) return;
+
     const text = await articleLocation(cv);
-    if (!text) return;
-    const publish = (await waitFor(".article-detail"))?.querySelector(
-      ".publish-text",
-    );
-    if (!publish || publish.parentElement?.querySelector("#location")) return;
-    const node = document.createElement("span");
-    node.id = "location";
-    node.textContent = `${text} · `;
-    publish.insertAdjacentElement("afterend", node);
+    if (gen !== routeGeneration) return;
+
+    if (!text) {
+      removeLocation(container);
+      return;
+    }
+
+    upsertLocation(container, cv, text, publish, "afterend");
   }
 
   function route(href) {
+    routeGeneration++;
+    activeWaits.forEach((cancel) => cancel());
     const key = pageKey(href);
-    const litPages = [
-      "https://www.bilibili.com/video/",
-      "https://www.bilibili.com/list/",
-      "https://www.bilibili.com/bangumi/play/",
-      "https://www.bilibili.com/cheese/play/",
-      "https://www.bilibili.com/v/topic/detail",
-      "https://manga.bilibili.com/detail/",
-      "https://www.bilibili.com/festival/",
-      "https://live.bilibili.com/",
-      "https://t.bilibili.com/",
-      "https://www.bilibili.com/opus/",
-      "https://www.bilibili.com/read/",
-    ];
-    if (litPages.some((prefix) => key.startsWith(prefix)))
-      hookCommentComponent();
+    const isArticleRoute =
+      key.startsWith("https://www.bilibili.com/read/") ||
+      key.startsWith("https://www.bilibili.com/opus/");
+
+    if (!isArticleRoute) {
+      document
+        .querySelectorAll(
+          ".article-detail #location, .opus-module-author__pub #location",
+        )
+        .forEach((node) => node.remove());
+    }
     if (key.startsWith("https://www.bilibili.com/blackboard/feed-topic.html"))
       hookLegacy(false);
     else if (key.startsWith("https://www.bilibili.com/blackboard/"))
@@ -280,6 +518,54 @@
     }
   }
 
+  let currentHref = page.location.href;
+  let historyHooked = false;
+
+  function onRouteChange() {
+    const href = page.location.href;
+    if (href === currentHref) return;
+    currentHref = href;
+    try {
+      route(href);
+    } catch (_) {}
+  }
+
+  function hookHistory() {
+    if (historyHooked) return;
+    const history = page.history;
+    if (!history || typeof history.pushState !== "function") return;
+
+    let ok = 0;
+
+    try {
+      const origPush = history.pushState;
+      history.pushState = function (...args) {
+        const r = origPush.apply(this, args);
+        onRouteChange();
+        return r;
+      };
+      ok++;
+    } catch (_) {}
+
+    try {
+      const origReplace = history.replaceState;
+      history.replaceState = function (...args) {
+        const r = origReplace.apply(this, args);
+        onRouteChange();
+        return r;
+      };
+      ok++;
+    } catch (_) {}
+
+    try {
+      page.addEventListener("popstate", onRouteChange);
+      ok++;
+    } catch (_) {}
+
+    if (ok > 0) historyHooked = true;
+  }
+
   hookCommentComponent();
-  route(page.location.href);
+  hookHistory();
+  route(currentHref);
 })();

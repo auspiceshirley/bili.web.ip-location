@@ -290,6 +290,7 @@
     const node = await waitForOnce(selector, timeout);
     if (generation !== routeGeneration) return null;
     if (node) return node;
+    if (retries <= 0) return null;
     return waitFor(selector, timeout, retries - 1, generation);
   }
 

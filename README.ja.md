@@ -13,9 +13,9 @@
 1. [Tampermonkey](https://github.com/Tampermonkey/tampermonkey)、[Violentmonkey](https://github.com/violentmonkey/violentmonkey) などのスクリプトマネージャーをインストールします；
 2. インストールリンクをクリックして、スクリプトマネージャーのユーザースクリプトインストール画面に移動します；
 
-- [Greasy Fork からインストール](https://greasyfork.org/scripts/599408)
-- [Github Release からインストール](https://github.com/auspiceshirley/bili.web.ip-location/releases/latest/download/bili.web.ip-location.user.js)
-- [jsDelivr からインストール](https://cdn.jsdelivr.net/gh/auspiceshirley/bili.web.ip-location@latest/bili.web.ip-location.user.js)
+- [Greasy Fork からインストール](https://greasyfork.org/scripts/599408) ![Greasy Fork Downloads](https://img.shields.io/greasyfork/dt/599408?style=float&color=%2367AC09)
+- [Github Release からインストール](https://github.com/auspiceshirley/bili.web.ip-location/releases/latest/download/bili.web.ip-location.user.js) ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/auspiceshirley/bili.web.ip-location/total?style=float&color=%2367AC09)
+- [jsDelivr からインストール](https://cdn.jsdelivr.net/gh/auspiceshirley/bili.web.ip-location@latest/bili.web.ip-location.user.js) ![jsDelivr hits (GitHub)](https://img.shields.io/jsdelivr/gh/hy/auspiceshirley/bili.web.ip-location?style=float&color=%2367AC09)
 
 3. スクリプトをインストールし、コメント欄があるビリビリのウェブサイトページを更新します。
 

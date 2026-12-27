@@ -13,9 +13,9 @@ The comment section on the Bilibili web version does not lack IP locations; they
 1. Install a script manager such as [Tampermonkey](https://github.com/Tampermonkey/tampermonkey) or [Violentmonkey](https://github.com/violentmonkey/violentmonkey);
 2. Click the installation link to jump to the script manager's userscript installation page;
 
-- [Install from Greasy Fork](https://greasyfork.org/scripts/599408)
-- [Install from Github Release](https://github.com/auspiceshirley/bili.web.ip-location/releases/latest/download/bili.web.ip-location.user.js)
-- [Install from jsDelivr](https://cdn.jsdelivr.net/gh/auspiceshirley/bili.web.ip-location@latest/bili.web.ip-location.user.js)
+- [Install from Greasy Fork](https://greasyfork.org/scripts/599408) ![Greasy Fork Downloads](https://img.shields.io/greasyfork/dt/599408?style=float&color=%2367AC09)
+- [Install from Github Release](https://github.com/auspiceshirley/bili.web.ip-location/releases/latest/download/bili.web.ip-location.user.js) ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/auspiceshirley/bili.web.ip-location/total?style=float&color=%2367AC09)
+- [Install from jsDelivr](https://cdn.jsdelivr.net/gh/auspiceshirley/bili.web.ip-location@latest/bili.web.ip-location.user.js) ![jsDelivr hits (GitHub)](https://img.shields.io/jsdelivr/gh/hy/auspiceshirley/bili.web.ip-location?style=float&color=%2367AC09)
 
 3. Install the script, then refresh the Bilibili website page that has a comment section.
 

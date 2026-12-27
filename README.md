@@ -13,9 +13,9 @@
 1. 安装 [Tampermonkey](https://github.com/Tampermonkey/tampermonkey)、[Violentmonkey](https://github.com/violentmonkey/violentmonkey) 等脚本管理器；
 2. 点击安装链接跳转到脚本管理器的用户脚本安装界面；
 
-- [从 Greasy Fork 安装](https://greasyfork.org/scripts/599408)
-- [从 Github Release 安装](https://github.com/auspiceshirley/bili.web.ip-location/releases/latest/download/bili.web.ip-location.user.js)
-- [从 jsDelivr 安装](https://cdn.jsdelivr.net/gh/auspiceshirley/bili.web.ip-location@latest/bili.web.ip-location.user.js)
+- [从 Greasy Fork 安装](https://greasyfork.org/scripts/599408) ![Greasy Fork Downloads](https://img.shields.io/greasyfork/dt/599408?style=float&color=%2367AC09)
+- [从 Github Release 安装](https://github.com/auspiceshirley/bili.web.ip-location/releases/latest/download/bili.web.ip-location.user.js) ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/auspiceshirley/bili.web.ip-location/total?style=float&color=%2367AC09)
+- [从 jsDelivr 安装](https://cdn.jsdelivr.net/gh/auspiceshirley/bili.web.ip-location@latest/bili.web.ip-location.user.js) ![jsDelivr hits (GitHub)](https://img.shields.io/jsdelivr/gh/hy/auspiceshirley/bili.web.ip-location?style=float&color=%2367AC09)
 
 3. 安装脚本，然后刷新带有评论区的哔哩哔哩网站页面。
 

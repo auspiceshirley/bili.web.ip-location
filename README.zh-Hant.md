@@ -13,9 +13,9 @@
 1. 安裝 [Tampermonkey](https://github.com/Tampermonkey/tampermonkey)、[Violentmonkey](https://github.com/violentmonkey/violentmonkey) 等腳本管理器；
 2. 點擊安裝連結跳轉到腳本管理器的使用者腳本安裝介面；
 
-- [從 Greasy Fork 安裝](https://greasyfork.org/scripts/599408)
-- [從 Github Release 安裝](https://github.com/auspiceshirley/bili.web.ip-location/releases/latest/download/bili.web.ip-location.user.js)
-- [從 jsDelivr 安裝](https://cdn.jsdelivr.net/gh/auspiceshirley/bili.web.ip-location@latest/bili.web.ip-location.user.js)
+- [從 Greasy Fork 安裝](https://greasyfork.org/scripts/599408) ![Greasy Fork Downloads](https://img.shields.io/greasyfork/dt/599408?style=float&color=%2367AC09)
+- [從 Github Release 安裝](https://github.com/auspiceshirley/bili.web.ip-location/releases/latest/download/bili.web.ip-location.user.js) ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/auspiceshirley/bili.web.ip-location/total?style=float&color=%2367AC09)
+- [從 jsDelivr 安裝](https://cdn.jsdelivr.net/gh/auspiceshirley/bili.web.ip-location@latest/bili.web.ip-location.user.js) ![jsDelivr hits (GitHub)](https://img.shields.io/jsdelivr/gh/hy/auspiceshirley/bili.web.ip-location?style=float&color=%2367AC09)
 
 3. 安裝腳本，然後重新整理帶有評論區的嗶哩嗶哩網站頁面。
 
